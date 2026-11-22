@@ -55,4 +55,13 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // 1. Retrofit & Gson (buat narik & baca data JSON dari API)
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    // 2. Coil (buat nampilin gambar/logo klub dari link URL)
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    // 3. ViewModel Compose (biar data & hasil gacha aman pas HP di-rotate)
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    // 4. Material Icons Extended (buat ikon bola, shuffle/acak, search, dll)
+    implementation("androidx.compose.material:material-icons-extended:1.7.5")
 }
