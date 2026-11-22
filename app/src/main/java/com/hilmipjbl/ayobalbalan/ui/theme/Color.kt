@@ -1,4 +1,4 @@
-package com.example.ayobalbalan.ui.theme
+package com.hilmipjbl.ayobalbalan.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
