@@ -60,6 +60,7 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     // 2. Coil (buat nampilin gambar/logo klub dari link URL)
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("io.coil-kt:coil-gif:2.7.0")
     // 3. ViewModel Compose (biar data & hasil gacha aman pas HP di-rotate)
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     // 4. Material Icons Extended (buat ikon bola, shuffle/acak, search, dll)
