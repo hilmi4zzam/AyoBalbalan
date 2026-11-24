@@ -1,15 +1,20 @@
 package com.hilmipjbl.ayobalbalan
 
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.asImageBitmap
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,9 +37,18 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -41,20 +56,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
-import com.hilmipjbl.ayobalbalan.ui.theme.AyoBalbalanTheme
-import android.os.Build
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import coil.ImageLoader
+import coil.compose.AsyncImage
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
+import com.hilmipjbl.ayobalbalan.ui.theme.AyoBalbalanTheme
 import kotlinx.coroutines.delay
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,13 +71,54 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AyoBalbalanTheme {
-                // rememberSaveable bikin splash nggak keulang lagi pas HP di-rotate
+                val baseContext = LocalContext.current
+                val baseConfig = LocalConfiguration.current
+                val prefs = remember {
+                    baseContext.getSharedPreferences("ayobalbalan_prefs", Context.MODE_PRIVATE)
+                }
+
+                // Ambil bahasa tersimpan, kalau belum ada ikut bahasa default HP
+                var currentLang by rememberSaveable {
+                    val saved = prefs.getString("app_lang", null)
+                    val initial = saved ?: run {
+                        val sys = Locale.getDefault().language
+                        if (sys == "in" || sys == "id") "in" else "en"
+                    }
+                    mutableStateOf(initial)
+                }
+
+                // rememberSaveable bikin splash nggak keulang pas HP di-rotate,
+                // tapi bakal ke-trigger lagi pas user ganti bahasa
                 var showSplash by rememberSaveable { mutableStateOf(true) }
+
+                // Buat Context & Configuration sesuai bahasa yang dipilih
+                val localizedConfig = remember(currentLang, baseConfig) {
+                    val locale = Locale.forLanguageTag(if (currentLang == "in") "id" else "en")
+                    Configuration(baseConfig).apply { setLocale(locale) }
+                }
+                val localizedContext = remember(currentLang, baseContext) {
+                    baseContext.createConfigurationContext(localizedConfig)
+                }
 
                 if (showSplash) {
                     SplashScreen(onTimeout = { showSplash = false })
                 } else {
-                    AyoBalbalanApp()
+                    CompositionLocalProvider(
+                        LocalContext provides localizedContext,
+                        LocalConfiguration provides localizedConfig,
+                        LocalActivityResultRegistryOwner provides this@MainActivity // <-- TAMBAH BARIS INI
+                    ) {
+                        AyoBalbalanApp(
+                            currentLang = currentLang,
+                            onLanguageChange = { newLang ->
+                                if (newLang != currentLang) {
+                                    prefs.edit().putString("app_lang", newLang).apply()
+                                    currentLang = newLang
+                                    showSplash = true
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -77,7 +127,11 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
+fun AyoBalbalanApp(
+    currentLang: String,
+    onLanguageChange: (String) -> Unit,
+    clubViewModel: ClubViewModel = viewModel()
+) {
     val uiState by clubViewModel.uiState.collectAsState()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedTeamDetail by remember { mutableStateOf<Team?>(null) }
@@ -93,6 +147,13 @@ fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
                         // Otomatis ubah warna logo jadi putih pas Dark Mode (khusus PNG transparan)
                         colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
                         modifier = Modifier.height(28.dp)
+                    )
+                },
+                actions = {
+                    LanguageFlagSwitcher(
+                        currentLang = currentLang,
+                        onSelectLanguage = onLanguageChange,
+                        modifier = Modifier.padding(end = 12.dp)
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -144,7 +205,7 @@ fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
                     onLeagueSelect = { clubViewModel.selectLeague(it) },
                     onRetry = { clubViewModel.fetchStandingsByLeague(uiState.selectedLeague, forceRefresh = true) }
                 )
-                else -> PesGachaScreen( // <-- line 147
+                else -> PesGachaScreen(
                     uiState = uiState,
                     leagues = clubViewModel.availableLeagues,
                     onLeagueSelect = { clubViewModel.selectLeague(it) },
@@ -162,6 +223,129 @@ fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
                 onDismiss = { selectedTeamDetail = null }
             )
         }
+    }
+}
+
+@Composable
+fun LanguageFlagSwitcher(
+    currentLang: String,
+    onSelectLanguage: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Bendera Indonesia (ID)
+        FlagCircleButton(
+            isSelected = currentLang == "in",
+            onClick = { onSelectLanguage("in") }
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRect(
+                    color = Color(0xFFCE1126),
+                    topLeft = Offset.Zero,
+                    size = Size(size.width, size.height / 2f)
+                )
+                drawRect(
+                    color = Color.White,
+                    topLeft = Offset(0f, size.height / 2f),
+                    size = Size(size.width, size.height / 2f)
+                )
+            }
+        }
+
+        // Bendera Inggris / UK (EN)
+        FlagCircleButton(
+            isSelected = currentLang == "en",
+            onClick = { onSelectLanguage("en") }
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                // Dasar biru tua
+                drawRect(color = Color(0xFF012169))
+                // Diagonal putih
+                drawLine(
+                    color = Color.White,
+                    start = Offset(0f, 0f),
+                    end = Offset(w, h),
+                    strokeWidth = w * 0.2f
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(w, 0f),
+                    end = Offset(0f, h),
+                    strokeWidth = w * 0.2f
+                )
+                // Diagonal merah
+                drawLine(
+                    color = Color(0xFFC8102E),
+                    start = Offset(0f, 0f),
+                    end = Offset(w, h),
+                    strokeWidth = w * 0.08f
+                )
+                drawLine(
+                    color = Color(0xFFC8102E),
+                    start = Offset(w, 0f),
+                    end = Offset(0f, h),
+                    strokeWidth = w * 0.08f
+                )
+                // Palang putih tengah
+                drawLine(
+                    color = Color.White,
+                    start = Offset(w / 2f, 0f),
+                    end = Offset(w / 2f, h),
+                    strokeWidth = w * 0.30f
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(0f, h / 2f),
+                    end = Offset(w, h / 2f),
+                    strokeWidth = h * 0.30f
+                )
+                // Palang merah tengah
+                drawLine(
+                    color = Color(0xFFC8102E),
+                    start = Offset(w / 2f, 0f),
+                    end = Offset(w / 2f, h),
+                    strokeWidth = w * 0.16f
+                )
+                drawLine(
+                    color = Color(0xFFC8102E),
+                    start = Offset(0f, h / 2f),
+                    end = Offset(w, h / 2f),
+                    strokeWidth = h * 0.16f
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlagCircleButton(
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    flagContent: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .alpha(if (isSelected) 1f else 0.4f)
+            .border(
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                },
+                shape = CircleShape
+            )
+            .clickable(onClick = onClick)
+    ) {
+        flagContent()
     }
 }
 
@@ -481,7 +665,7 @@ private fun StandingItemRow(row: StandingRow) {
             text = "${row.points}",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.width(34.dp),
             textAlign = TextAlign.Center
         )
@@ -605,8 +789,7 @@ fun PesGachaScreen(
                     Text(
                         text = stringResource(R.string.gacha_title),
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
