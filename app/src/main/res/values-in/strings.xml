@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AyoBalbalan</string>
+    <string name="nav_explore">Jelajah</string>
+    <string name="nav_gacha">Gacha PES</string>
+    <string name="search_hint">Cari klub sepak bola...</string>
+    <string name="founded_year">Berdiri %1$s</string>
+    <string name="stadium_label">Stadion</string>
+    <string name="location_label">Lokasi</string>
+    <string name="about_club">Tentang Klub</string>
+    <string name="no_description">Deskripsi belum tersedia untuk klub ini.</string>
+    <string name="close_button">Tutup</string>
+    <string name="retry_button">Coba Lagi</string>
+    <string name="empty_club">Klub sepak bola tidak ditemukan.</string>
+
+    <!-- Khusus PES Gacha -->
+    <string name="gacha_title">Acak Klub Mabar PES</string>
+    <string name="gacha_subtitle">Pilih liga, atur jumlah pemain, lalu spin biar adil!</string>
+    <string name="player_count_label">Jumlah Pemain</string>
+    <string name="spin_button">Acak Klub Sekarang!</string>
+    <string name="player_badge">Pemain %1$d</string>
+    <string name="gacha_empty_hint">Tekan tombol Acak di atas buat nentuin klub temen-temenmu.</string>
+</resources>

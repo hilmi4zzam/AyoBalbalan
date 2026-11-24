@@ -1,3 +1,22 @@
 <resources>
     <string name="app_name">AyoBalbalan</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_gacha">PES Gacha</string>
+    <string name="search_hint">Search football club...</string>
+    <string name="founded_year">Est. %1$s</string>
+    <string name="stadium_label">Stadium</string>
+    <string name="location_label">Location</string>
+    <string name="about_club">About Club</string>
+    <string name="no_description">No description available for this club.</string>
+    <string name="close_button">Close</string>
+    <string name="retry_button">Retry</string>
+    <string name="empty_club">No football clubs found.</string>
+
+    <!-- Khusus PES Gacha -->
+    <string name="gacha_title">PES Club Randomizer</string>
+    <string name="gacha_subtitle">Pick a league, set player count, and spin for fair matches!</string>
+    <string name="player_count_label">Number of Players</string>
+    <string name="spin_button">Spin Random Clubs!</string>
+    <string name="player_badge">Player %1$d</string>
+    <string name="gacha_empty_hint">Tap the Spin button above to draw random clubs for your friends.</string>
 </resources>

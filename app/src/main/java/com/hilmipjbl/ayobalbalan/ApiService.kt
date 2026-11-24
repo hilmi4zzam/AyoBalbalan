@@ -1,5 +1,6 @@
 package com.hilmipjbl.ayobalbalan
 
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
@@ -20,11 +21,22 @@ interface SportsApiService {
 }
 
 object RetrofitClient {
-    private const val BASE_URL = "https://www.thesportsdb.com/api/v1/json/3/"
+    // Update free API key dari '3' menjadi '123'
+    private const val BASE_URL = "https://www.thesportsdb.com/api/v1/json/123/"
+
+    private val okHttpClient = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val request = chain.request().newBuilder()
+                .header("User-Agent", "Mozilla/5.0 (Android; Mobile; AyoBalbalan)")
+                .build()
+            chain.proceed(request)
+        }
+        .build()
 
     val api: SportsApiService by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
+            .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(SportsApiService::class.java)
