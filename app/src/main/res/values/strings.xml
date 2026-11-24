@@ -1,6 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AyoBalbalan</string>
     <string name="nav_explore">Explore</string>
+    <string name="nav_standings">Standings</string>
     <string name="nav_gacha">PES Gacha</string>
     <string name="search_hint">Search football club...</string>
     <string name="founded_year">Est. %1$s</string>
@@ -11,12 +13,29 @@
     <string name="close_button">Close</string>
     <string name="retry_button">Retry</string>
     <string name="empty_club">No football clubs found.</string>
+    <string name="error_rate_limit">Server is busy (API limit reached). Wait 10 seconds and tap Retry.</string>
 
-    <!-- Khusus PES Gacha -->
+    <!-- Tab Klasemen -->
+    <string name="standings_title">League Standings</string>
+    <string name="col_club">Club</string>
+    <string name="col_mp">MP</string>
+    <string name="col_w">W</string>
+    <string name="col_d">D</string>
+    <string name="col_l">L</string>
+    <string name="col_gd">GD</string>
+    <string name="col_pts">Pts</string>
+    <string name="standings_empty">Standings data is not available.</string>
+
+    <!-- Tab PES Gacha & Prediksi -->
     <string name="gacha_title">PES Club Randomizer</string>
     <string name="gacha_subtitle">Pick a league, set player count, and spin for fair matches!</string>
     <string name="player_count_label">Number of Players</string>
     <string name="spin_button">Spin Random Clubs!</string>
     <string name="player_badge">Player %1$d</string>
     <string name="gacha_empty_hint">Tap the Spin button above to draw random clubs for your friends.</string>
+    <string name="win_chance_label">Win Chance: %1$d%%</string>
+    <string name="rank_points_info">Rank #%1$d • %2$d pts</string>
+    <string name="badge_favorite">Favorite 🔥</string>
+    <string name="badge_underdog">Underdog ⚡</string>
+    <string name="gacha_disclaimer">Win probability is only an estimate based on real league standings. The real winner is still decided on the PES pitch!</string>
 </resources>
