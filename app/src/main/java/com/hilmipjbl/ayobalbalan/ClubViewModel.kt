@@ -1,5 +1,6 @@
 package com.hilmipjbl.ayobalbalan
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +29,8 @@ data class GachaResult(
     val team: Team,
     val winChance: Int,
     val leagueRank: Int?,
-    val leaguePoints: Int?
+    val leaguePoints: Int?,
+    val playerPhoto: Bitmap? = null
 )
 
 data class ClubUiState(
@@ -42,9 +44,10 @@ data class ClubUiState(
     val standings: List<StandingRow> = emptyList(),
     val isStandingsLoading: Boolean = false,
     val standingsError: String? = null,
-    // State PES Gacha + Prediksi
+    // State PES Gacha + Prediksi + Selfie
     val playerCount: Int = 2,
-    val gachaResults: List<GachaResult> = emptyList()
+    val gachaResults: List<GachaResult> = emptyList(),
+    val playerPhotos: Map<Int, Bitmap> = emptyMap(),
 )
 
 class ClubViewModel : ViewModel() {
@@ -308,7 +311,22 @@ class ClubViewModel : ViewModel() {
             val pool = leagueTeamsCache[current.selectedLeague] ?: current.teams
             val maxPlayers = minOf(8, pool.size.coerceAtLeast(2))
             val newCount = (current.playerCount + delta).coerceIn(2, maxPlayers)
-            current.copy(playerCount = newCount)
+            // Hapus foto kalau jumlah pemain dikurangi
+            val filteredPhotos = current.playerPhotos.filterKeys { it < newCount }
+            current.copy(
+                playerCount = newCount,
+                playerPhotos = filteredPhotos,
+                gachaResults = emptyList()
+            )
+        }
+    }
+
+    fun savePlayerPhoto(playerIndex: Int, bitmap: Bitmap) {
+        _uiState.update { current ->
+            val updatedPhotos = current.playerPhotos.toMutableMap().apply {
+                put(playerIndex, bitmap)
+            }
+            current.copy(playerPhotos = updatedPhotos)
         }
     }
 
@@ -346,7 +364,8 @@ class ClubViewModel : ViewModel() {
                     team = team,
                     winChance = rawPercentages[index],
                     leagueRank = standing?.rank,
-                    leaguePoints = standing?.points
+                    leaguePoints = standing?.points,
+                    playerPhoto = current.playerPhotos[index]
                 )
             }
 
