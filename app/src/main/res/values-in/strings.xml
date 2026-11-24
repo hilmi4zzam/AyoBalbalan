@@ -27,15 +27,20 @@
     <string name="standings_empty">Data klasemen belum tersedia.</string>
 
     <!-- Tab PES Gacha & Prediksi -->
-    <string name="gacha_title">Acak Klub Mabar PES</string>
-    <string name="gacha_subtitle">Pilih liga, atur jumlah pemain, lalu spin biar adil!</string>
+    <string name="gacha_title">Acak Klub PES</string>
+    <string name="gacha_subtitle">Pilih liga, atur jumlah pemain, lalu gacha klub kalian</string>
     <string name="player_count_label">Jumlah Pemain</string>
     <string name="spin_button">Acak Klub Sekarang!</string>
     <string name="player_badge">Pemain %1$d</string>
-    <string name="gacha_empty_hint">Tekan tombol Acak di atas buat nentuin klub temen-temenmu.</string>
+    <string name="gacha_empty_hint">Tekan tombol Acak di atas dan tentukan klub kalian.</string>
     <string name="win_chance_label">Peluang Menang: %1$d%%</string>
     <string name="rank_points_info">Peringkat #%1$d • %2$d poin</string>
-    <string name="badge_favorite">Favorit 🔥</string>
-    <string name="badge_underdog">Underdog ⚡</string>
-    <string name="gacha_disclaimer">Persentase hanya perkiraan berdasarkan peringkat liga asli. Pemenang sesungguhnya tetap ditentukan di lapangan PES!</string>
+    <string name="badge_favorite">Tertinggi</string>
+    <string name="badge_underdog">Terendah</string>
+    <string name="gacha_disclaimer">Presentase hanya perkiraan berdasarkan peringkat liga asli. Pemenang sesungguhnya ditentukan dalam permainan!</string>
+
+    <string name="selfie_section_label">Selfie Pemain (%1$d/%2$d)</string>
+    <string name="selfie_tap_hint">Foto</string>
+    <string name="selfie_retake_hint">Ulang</string>
+    <string name="spin_locked_button">Selfie dibutuhkan(%1$d/%2$d)</string>
 </resources>

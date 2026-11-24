@@ -28,14 +28,19 @@
 
     <!-- Tab PES Gacha & Prediksi -->
     <string name="gacha_title">PES Club Randomizer</string>
-    <string name="gacha_subtitle">Pick a league, set player count, and spin for fair matches!</string>
+    <string name="gacha_subtitle">Pick a league, set player count, and spin your club</string>
     <string name="player_count_label">Number of Players</string>
     <string name="spin_button">Spin Random Clubs!</string>
     <string name="player_badge">Player %1$d</string>
-    <string name="gacha_empty_hint">Tap the Spin button above to draw random clubs for your friends.</string>
+    <string name="gacha_empty_hint">Tap the Spin button above to draw random clubs for you all.</string>
     <string name="win_chance_label">Win Chance: %1$d%%</string>
     <string name="rank_points_info">Rank #%1$d • %2$d pts</string>
-    <string name="badge_favorite">Favorite 🔥</string>
-    <string name="badge_underdog">Underdog ⚡</string>
-    <string name="gacha_disclaimer">Win probability is only an estimate based on real league standings. The real winner is still decided on the PES pitch!</string>
+    <string name="badge_favorite">Highest</string>
+    <string name="badge_underdog">Lowest</string>
+    <string name="gacha_disclaimer">Win probability is only an estimate based on real league standings. The real winner is still decided on the game!</string>
+
+    <string name="selfie_section_label">Player Selfies (%1$d/%2$d)</string>
+    <string name="selfie_tap_hint">Tap</string>
+    <string name="selfie_retake_hint">Retake</string>
+    <string name="spin_locked_button">Take All Selfies First (%1$d/%2$d)</string>
 </resources>
