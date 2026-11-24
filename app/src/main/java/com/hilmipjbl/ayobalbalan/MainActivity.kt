@@ -46,6 +46,9 @@ import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,17 +80,17 @@ fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.SportsSoccer,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.ayobalbalan_logo),
+                        contentDescription = "Logo AyoBalbalan",
+                        contentScale = ContentScale.Fit,
+                        // Otomatis ubah warna logo jadi putih pas Dark Mode (khusus PNG transparan)
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
+                        modifier = Modifier.height(28.dp)
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
@@ -351,7 +354,7 @@ fun StandingsScreen(
             else -> {
                 // Header Tabel Klasemen
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -427,7 +430,7 @@ private fun StandingItemRow(row: StandingRow) {
         Surface(
             shape = RoundedCornerShape(6.dp),
             color = if (isTopZone) {
-                MaterialTheme.colorScheme.primaryContainer
+                MaterialTheme.colorScheme.secondaryContainer
             } else {
                 MaterialTheme.colorScheme.surface
             },
@@ -438,7 +441,7 @@ private fun StandingItemRow(row: StandingRow) {
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isTopZone) FontWeight.Bold else FontWeight.Medium,
                 color = if (isTopZone) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onSecondaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
@@ -497,7 +500,7 @@ fun TeamCard(team: Team, onClick: () -> Unit) {
             .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
     ) {
         Column(
@@ -536,12 +539,12 @@ fun TeamCard(team: Team, onClick: () -> Unit) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
                         text = stringResource(R.string.founded_year, team.intFormedYear),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                 }
