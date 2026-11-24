@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">AyoBalbalan</string>
     <string name="nav_explore">Jelajah</string>
+    <string name="nav_standings">Klasemen</string>
     <string name="nav_gacha">Gacha PES</string>
     <string name="search_hint">Cari klub sepak bola...</string>
     <string name="founded_year">Berdiri %1$s</string>
@@ -12,12 +13,29 @@
     <string name="close_button">Tutup</string>
     <string name="retry_button">Coba Lagi</string>
     <string name="empty_club">Klub sepak bola tidak ditemukan.</string>
+    <string name="error_rate_limit">Server sedang sibuk (batas request tercapai). Tunggu 10 detik lalu tekan Coba Lagi.</string>
 
-    <!-- Khusus PES Gacha -->
+    <!-- Tab Klasemen -->
+    <string name="standings_title">Klasemen Liga</string>
+    <string name="col_club">Klub</string>
+    <string name="col_mp">M</string>
+    <string name="col_w">W</string>
+    <string name="col_d">S</string>
+    <string name="col_l">K</string>
+    <string name="col_gd">SG</string>
+    <string name="col_pts">Poin</string>
+    <string name="standings_empty">Data klasemen belum tersedia.</string>
+
+    <!-- Tab PES Gacha & Prediksi -->
     <string name="gacha_title">Acak Klub Mabar PES</string>
     <string name="gacha_subtitle">Pilih liga, atur jumlah pemain, lalu spin biar adil!</string>
     <string name="player_count_label">Jumlah Pemain</string>
     <string name="spin_button">Acak Klub Sekarang!</string>
     <string name="player_badge">Pemain %1$d</string>
     <string name="gacha_empty_hint">Tekan tombol Acak di atas buat nentuin klub temen-temenmu.</string>
+    <string name="win_chance_label">Peluang Menang: %1$d%%</string>
+    <string name="rank_points_info">Peringkat #%1$d • %2$d poin</string>
+    <string name="badge_favorite">Favorit 🔥</string>
+    <string name="badge_underdog">Underdog ⚡</string>
+    <string name="gacha_disclaimer">Persentase hanya perkiraan berdasarkan peringkat liga asli. Pemenang sesungguhnya tetap ditentukan di lapangan PES!</string>
 </resources>
