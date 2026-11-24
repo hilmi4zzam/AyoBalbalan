@@ -37,6 +37,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.hilmipjbl.ayobalbalan.ui.theme.AyoBalbalanTheme
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import coil.ImageLoader
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
+import coil.request.ImageRequest
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +53,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AyoBalbalanTheme {
-                AyoBalbalanApp()
+                // rememberSaveable bikin splash nggak keulang lagi pas HP di-rotate
+                var showSplash by rememberSaveable { mutableStateOf(true) }
+
+                if (showSplash) {
+                    SplashScreen(onTimeout = { showSplash = false })
+                } else {
+                    AyoBalbalanApp()
+                }
             }
         }
     }
@@ -66,11 +82,6 @@ fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
                             imageVector = Icons.Default.SportsSoccer,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            fontWeight = FontWeight.Bold
                         )
                     }
                 },
@@ -488,7 +499,6 @@ fun TeamCard(team: Team, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
@@ -882,4 +892,45 @@ fun TeamDetailDialog(team: Team, onDismiss: () -> Unit) {
             }
         }
     )
+}
+
+@Composable
+fun SplashScreen(onTimeout: () -> Unit) {
+    val context = LocalContext.current
+
+    // Timer 2,5 detik (2500 milidetik) sebelum pindah ke dashboard
+    LaunchedEffect(Unit) {
+        delay(2500L)
+        onTimeout()
+    }
+
+    // Loader khusus biar Coil bisa memutar animasi GIF
+    val gifImageLoader = remember {
+        ImageLoader.Builder(context)
+            .components {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    add(ImageDecoderDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
+            }
+            .build()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White), // Putih bersih biar nyatu sama background GIF
+        contentAlignment = Alignment.Center
+    ) {
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(R.drawable.splash_ayobalbalan)
+                .build(),
+            imageLoader = gifImageLoader,
+            contentDescription = "Splash Screen AyoBalbalan",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(260.dp)
+        )
+    }
 }
