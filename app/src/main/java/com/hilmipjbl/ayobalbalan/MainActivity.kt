@@ -54,7 +54,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
     val uiState by clubViewModel.uiState.collectAsState()
-    // rememberSaveable bikin tab yang aktif tetep aman pas layar di-rotate
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedTeamDetail by remember { mutableStateOf<Team?>(null) }
 
@@ -92,6 +91,12 @@ fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Default.EmojiEvents, contentDescription = null) },
+                    label = { Text(stringResource(R.string.nav_standings)) }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
                     icon = { Icon(Icons.Default.Casino, contentDescription = null) },
                     label = { Text(stringResource(R.string.nav_gacha)) }
                 )
@@ -103,21 +108,26 @@ fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (selectedTab == 0) {
-                ExploreScreen(
+            when (selectedTab) {
+                0 -> ExploreScreen(
                     uiState = uiState,
                     leagues = clubViewModel.availableLeagues,
                     onSearchChange = clubViewModel::onSearchQueryChange,
                     onSearchSubmit = clubViewModel::searchTeams,
-                    onLeagueSelect = clubViewModel::fetchTeamsByLeague,
-                    onRetry = { clubViewModel.fetchTeamsByLeague(uiState.selectedLeague) },
+                    onLeagueSelect = { clubViewModel.selectLeague(it) },
+                    onRetry = { clubViewModel.fetchTeamsByLeague(uiState.selectedLeague, forceRefresh = true) },
                     onTeamClick = { team -> selectedTeamDetail = team }
                 )
-            } else {
-                PesGachaScreen(
+                1 -> StandingsScreen(
                     uiState = uiState,
                     leagues = clubViewModel.availableLeagues,
-                    onLeagueSelect = clubViewModel::fetchTeamsByLeague,
+                    onLeagueSelect = { clubViewModel.selectLeague(it) },
+                    onRetry = { clubViewModel.fetchStandingsByLeague(uiState.selectedLeague, forceRefresh = true) }
+                )
+                else -> PesGachaScreen(
+                    uiState = uiState,
+                    leagues = clubViewModel.availableLeagues,
+                    onLeagueSelect = { clubViewModel.selectLeague(it) },
                     onUpdatePlayerCount = clubViewModel::updatePlayerCount,
                     onSpin = clubViewModel::randomizeClubs,
                     onTeamClick = { team -> selectedTeamDetail = team }
@@ -125,11 +135,40 @@ fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
             }
         }
 
-        // Pop-up Detail Klub kalau Card diklik
         selectedTeamDetail?.let { team ->
             TeamDetailDialog(
                 team = team,
                 onDismiss = { selectedTeamDetail = null }
+            )
+        }
+    }
+}
+
+@Composable
+fun LeagueFilterRow(
+    leagues: List<String>,
+    selectedLeague: String,
+    isActive: Boolean = true,
+    onLeagueSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+    ) {
+        items(leagues) { league ->
+            val shortName = league
+                .removePrefix("English ")
+                .removePrefix("Spanish ")
+                .removePrefix("Italian ")
+                .removePrefix("German ")
+                .removePrefix("French ")
+
+            FilterChip(
+                selected = isActive && selectedLeague == league,
+                onClick = { onLeagueSelect(league) },
+                label = { Text(shortName) }
             )
         }
     }
@@ -148,7 +187,6 @@ fun ExploreScreen(
     val focusManager = LocalFocusManager.current
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // 1. Search Bar
         OutlinedTextField(
             value = uiState.searchQuery,
             onValueChange = onSearchChange,
@@ -177,36 +215,26 @@ fun ExploreScreen(
             )
         )
 
-        // 2. Filter Chips Liga (Horizontal Scroll)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        LeagueFilterRow(
+            leagues = leagues,
+            selectedLeague = uiState.selectedLeague,
+            isActive = uiState.searchQuery.isBlank(),
+            onLeagueSelect = onLeagueSelect,
             modifier = Modifier.padding(bottom = 8.dp)
-        ) {
-            items(leagues) { league ->
-                val shortName = league
-                    .removePrefix("English ")
-                    .removePrefix("Spanish ")
-                    .removePrefix("Italian ")
-                    .removePrefix("German ")
-                    .removePrefix("French ")
+        )
 
-                FilterChip(
-                    selected = uiState.selectedLeague == league && uiState.searchQuery.isBlank(),
-                    onClick = { onLeagueSelect(league) },
-                    label = { Text(shortName) }
-                )
-            }
-        }
-
-        // 3. Konten Utama (Loading / Error / Grid Card Klub)
         when {
             uiState.isLoading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             }
-            uiState.errorMessage != null -> {
+            uiState.isRateLimited || uiState.errorMessage != null -> {
+                val msg = if (uiState.isRateLimited) {
+                    stringResource(R.string.error_rate_limit)
+                } else {
+                    uiState.errorMessage.orEmpty()
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -215,7 +243,7 @@ fun ExploreScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = uiState.errorMessage,
+                        text = msg,
                         color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center
                     )
@@ -236,7 +264,6 @@ fun ExploreScreen(
                 }
             }
             else -> {
-                // GridCells.Adaptive otomatis menyesuaikan jumlah kolom pas HP di-rotate!
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 155.dp),
                     contentPadding = PaddingValues(16.dp),
@@ -251,6 +278,204 @@ fun ExploreScreen(
             }
         }
     }
+}
+
+@Composable
+fun StandingsScreen(
+    uiState: ClubUiState,
+    leagues: List<String>,
+    onLeagueSelect: (String) -> Unit,
+    onRetry: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text(
+            text = stringResource(R.string.standings_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+
+        LeagueFilterRow(
+            leagues = leagues,
+            selectedLeague = uiState.selectedLeague,
+            onLeagueSelect = onLeagueSelect,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        when {
+            uiState.isStandingsLoading -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            uiState.standingsError != null -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = uiState.standingsError,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.retry_button))
+                    }
+                }
+            }
+            uiState.standings.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.standings_empty),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            else -> {
+                // Header Tabel Klasemen
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "#",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.width(26.dp),
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = stringResource(R.string.col_club),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatHeaderCell(stringResource(R.string.col_mp))
+                        StatHeaderCell(stringResource(R.string.col_w))
+                        StatHeaderCell(stringResource(R.string.col_d))
+                        StatHeaderCell(stringResource(R.string.col_l))
+                        StatHeaderCell(stringResource(R.string.col_gd), width = 32.dp)
+                        StatHeaderCell(stringResource(R.string.col_pts), width = 34.dp)
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    items(uiState.standings, key = { "${it.rank}_${it.teamName}" }) { row ->
+                        StandingItemRow(row = row)
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatHeaderCell(text: String, width: androidx.compose.ui.unit.Dp = 24.dp) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.width(width),
+        textAlign = TextAlign.Center
+    )
+}
+
+@Composable
+private fun StandingItemRow(row: StandingRow) {
+    val isTopZone = row.rank <= 4
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = if (isTopZone) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            },
+            modifier = Modifier.width(26.dp)
+        ) {
+            Text(
+                text = "${row.rank}",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isTopZone) FontWeight.Bold else FontWeight.Medium,
+                color = if (isTopZone) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(vertical = 2.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        AsyncImage(
+            model = row.logoUrl,
+            contentDescription = row.teamName,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = row.shortName,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        StatValueCell("${row.played}")
+        StatValueCell("${row.wins}")
+        StatValueCell("${row.draws}")
+        StatValueCell("${row.losses}")
+        StatValueCell(row.goalDiff, width = 32.dp)
+        Text(
+            text = "${row.points}",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.width(34.dp),
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun StatValueCell(text: String, width: androidx.compose.ui.unit.Dp = 24.dp) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.width(width),
+        textAlign = TextAlign.Center
+    )
 }
 
 @Composable
@@ -324,7 +549,9 @@ fun PesGachaScreen(
     onSpin: () -> Unit,
     onTeamClick: (Team) -> Unit
 ) {
-    // Seluruh layar dibungkus LazyColumn biar aman & tetep bisa di-scroll pas landscape
+    val maxChance = uiState.gachaResults.maxOfOrNull { it.winChance } ?: 0
+    val minChance = uiState.gachaResults.minOfOrNull { it.winChance } ?: 0
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -353,7 +580,6 @@ fun PesGachaScreen(
                     )
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Pilih Pool Liga buat Gacha
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(leagues) { league ->
                             val shortName = league
@@ -373,7 +599,6 @@ fun PesGachaScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Stepper Jumlah Pemain (- 2 +)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -404,7 +629,6 @@ fun PesGachaScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Tombol Spin Gacha
                     Button(
                         onClick = onSpin,
                         enabled = !uiState.isLoading && uiState.teams.isNotEmpty(),
@@ -435,7 +659,7 @@ fun PesGachaScreen(
                     CircularProgressIndicator()
                 }
             }
-        } else if (uiState.randomClubs.isEmpty()) {
+        } else if (uiState.gachaResults.isEmpty()) {
             item {
                 Text(
                     text = stringResource(R.string.gacha_empty_hint),
@@ -448,60 +672,145 @@ fun PesGachaScreen(
                 )
             }
         } else {
-            itemsIndexed(uiState.randomClubs) { index, team ->
+            itemsIndexed(uiState.gachaResults) { index, result ->
+                val isFavorite = maxChance > minChance && result.winChance == maxChance
+                val isUnderdog = maxChance > minChance && result.winChance == minChance
+
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onTeamClick(team) },
+                        .clickable { onTeamClick(result.team) },
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(14.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primary
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primary
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.player_badge, index + 1),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            AsyncImage(
+                                model = result.team.logoUrl,
+                                contentDescription = result.team.strTeam,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(50.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = result.team.strTeam,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (result.leagueRank != null && result.leaguePoints != null) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.rank_points_info,
+                                            result.leagueRank,
+                                            result.leaguePoints
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Text(
+                                        text = result.team.strStadium ?: result.team.strLeague.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Bar Prediksi Peluang Menang
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = stringResource(R.string.player_badge, index + 1),
+                                text = stringResource(R.string.win_chance_label, result.winChance),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                color = MaterialTheme.colorScheme.primary
                             )
+                            if (isFavorite) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.tertiaryContainer
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.badge_favorite),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            } else if (isUnderdog) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.badge_underdog),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        AsyncImage(
-                            model = team.logoUrl,
-                            contentDescription = team.strTeam,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(54.dp)
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        LinearProgressIndicator(
+                            progress = { result.winChance / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(50))
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = team.strTeam,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = team.strStadium ?: team.strLeague.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                     }
                 }
+            }
+
+            // Disclaimer Prediksi
+            item {
+                Text(
+                    text = stringResource(R.string.gacha_disclaimer),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 12.dp, start = 8.dp, end = 8.dp)
+                )
             }
         }
     }
