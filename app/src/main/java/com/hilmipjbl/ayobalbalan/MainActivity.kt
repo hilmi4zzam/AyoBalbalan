@@ -1,5 +1,11 @@
 package com.hilmipjbl.ayobalbalan
 
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.asImageBitmap
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -138,11 +144,12 @@ fun AyoBalbalanApp(clubViewModel: ClubViewModel = viewModel()) {
                     onLeagueSelect = { clubViewModel.selectLeague(it) },
                     onRetry = { clubViewModel.fetchStandingsByLeague(uiState.selectedLeague, forceRefresh = true) }
                 )
-                else -> PesGachaScreen(
+                else -> PesGachaScreen( // <-- line 147
                     uiState = uiState,
                     leagues = clubViewModel.availableLeagues,
                     onLeagueSelect = { clubViewModel.selectLeague(it) },
                     onUpdatePlayerCount = clubViewModel::updatePlayerCount,
+                    onSavePlayerPhoto = clubViewModel::savePlayerPhoto,
                     onSpin = clubViewModel::randomizeClubs,
                     onTeamClick = { team -> selectedTeamDetail = team }
                 )
@@ -559,11 +566,27 @@ fun PesGachaScreen(
     leagues: List<String>,
     onLeagueSelect: (String) -> Unit,
     onUpdatePlayerCount: (Int) -> Unit,
+    onSavePlayerPhoto: (Int, Bitmap) -> Unit,
     onSpin: () -> Unit,
     onTeamClick: (Team) -> Unit
 ) {
     val maxChance = uiState.gachaResults.maxOfOrNull { it.winChance } ?: 0
     val minChance = uiState.gachaResults.minOfOrNull { it.winChance } ?: 0
+
+    var activePhotoSlot by remember { mutableStateOf<Int?>(null) }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        val slot = activePhotoSlot
+        if (bitmap != null && slot != null) {
+            onSavePlayerPhoto(slot, bitmap)
+        }
+        activePhotoSlot = null
+    }
+
+    val photoCount = (0 until uiState.playerCount).count { uiState.playerPhotos.containsKey(it) }
+    val allPhotosReady = photoCount == uiState.playerCount
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -575,21 +598,21 @@ fun PesGachaScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = stringResource(R.string.gacha_title),
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.gacha_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f)
                     )
                     Spacer(modifier = Modifier.height(14.dp))
 
@@ -621,10 +644,16 @@ fun PesGachaScreen(
                             text = stringResource(R.string.player_count_label),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            FilledTonalIconButton(onClick = { onUpdatePlayerCount(-1) }) {
+                            FilledTonalIconButton(
+                                onClick = { onUpdatePlayerCount(-1) },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            ) {
                                 Icon(Icons.Default.Remove, contentDescription = null)
                             }
                             Text(
@@ -632,28 +661,133 @@ fun PesGachaScreen(
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
-                            FilledTonalIconButton(onClick = { onUpdatePlayerCount(1) }) {
+                            FilledTonalIconButton(
+                                onClick = { onUpdatePlayerCount(1) },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            ) {
                                 Icon(Icons.Default.Add, contentDescription = null)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Section Slot Selfie per Pemain
+                    Text(
+                        text = stringResource(
+                            R.string.selfie_section_label,
+                            photoCount,
+                            uiState.playerCount
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(uiState.playerCount) { index ->
+                            val photo = uiState.playerPhotos[index]
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        activePhotoSlot = index
+                                        cameraLauncher.launch(null)
+                                    }
+                                    .padding(4.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                                        .border(
+                                            width = 2.dp,
+                                            color = if (photo != null) {
+                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.25f)
+                                            },
+                                            shape = CircleShape
+                                        )
+                                ) {
+                                    if (photo != null) {
+                                        Image(
+                                            bitmap = photo.asImageBitmap(),
+                                            contentDescription = stringResource(
+                                                R.string.player_badge,
+                                                index + 1
+                                            ),
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.CameraAlt,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.player_badge, index + 1),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = if (photo != null) {
+                                        stringResource(R.string.selfie_retake_hint)
+                                    } else {
+                                        stringResource(R.string.selfie_tap_hint)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
+                                )
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    // Tombol Spin pakai secondaryContainer + onSecondaryContainer
                     Button(
                         onClick = onSpin,
-                        enabled = !uiState.isLoading && uiState.teams.isNotEmpty(),
+                        enabled = !uiState.isLoading && uiState.teams.isNotEmpty() && allPhotosReady,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Icon(Icons.Default.Casino, contentDescription = null)
+                        Icon(
+                            imageVector = if (allPhotosReady) Icons.Default.Casino else Icons.Default.CameraAlt,
+                            contentDescription = null
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.spin_button),
+                            text = if (allPhotosReady) {
+                                stringResource(R.string.spin_button)
+                            } else {
+                                stringResource(
+                                    R.string.spin_locked_button,
+                                    photoCount,
+                                    uiState.playerCount
+                                )
+                            },
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -669,7 +803,9 @@ fun PesGachaScreen(
                         .padding(32.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
                 }
             }
         } else if (uiState.gachaResults.isEmpty()) {
@@ -695,7 +831,7 @@ fun PesGachaScreen(
                         .clickable { onTeamClick(result.team) },
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                     )
                 ) {
                     Column(
@@ -707,26 +843,56 @@ fun PesGachaScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primary
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.player_badge, index + 1),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                            // Foto Selfie Pemain + Badge P1/P2
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(58.dp)
+                                        .clip(CircleShape)
+                                        .border(
+                                            width = 2.dp,
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            shape = CircleShape
+                                        )
+                                ) {
+                                    if (result.playerPhoto != null) {
+                                        Image(
+                                            bitmap = result.playerPhoto.asImageBitmap(),
+                                            contentDescription = stringResource(
+                                                R.string.player_badge,
+                                                index + 1
+                                            ),
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.player_badge, index + 1),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
+
                             Spacer(modifier = Modifier.width(12.dp))
+
                             AsyncImage(
                                 model = result.team.logoUrl,
                                 contentDescription = result.team.strTeam,
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(50.dp)
+                                modifier = Modifier.size(46.dp)
                             )
+
                             Spacer(modifier = Modifier.width(12.dp))
+
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = result.team.strTeam,
@@ -757,9 +923,9 @@ fun PesGachaScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        // Bar Prediksi Peluang Menang
+                        // Bar Prediksi Peluang Menang (Full consistent palette)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -769,28 +935,17 @@ fun PesGachaScreen(
                                 text = stringResource(R.string.win_chance_label, result.winChance),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
-                            if (isFavorite) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.tertiaryContainer
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.badge_favorite),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                    )
-                                }
-                            } else if (isUnderdog) {
+                            if (isFavorite || isUnderdog) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = MaterialTheme.colorScheme.secondaryContainer
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.badge_underdog),
+                                        text = stringResource(
+                                            if (isFavorite) R.string.badge_favorite else R.string.badge_underdog
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -804,6 +959,8 @@ fun PesGachaScreen(
 
                         LinearProgressIndicator(
                             progress = { result.winChance / 100f },
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            trackColor = MaterialTheme.colorScheme.secondaryContainer,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
@@ -813,7 +970,6 @@ fun PesGachaScreen(
                 }
             }
 
-            // Disclaimer Prediksi
             item {
                 Text(
                     text = stringResource(R.string.gacha_disclaimer),
