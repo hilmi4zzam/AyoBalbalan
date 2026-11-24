@@ -4,16 +4,17 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
+// ==================== 1. THESPORTSDB API (Explore & Detail Klub) ====================
+
 interface SportsApiService {
-    // 1. Ambil semua klub berdasarkan liga
     @GET("search_all_teams.php")
     suspend fun getTeamsByLeague(
         @Query("l") league: String
     ): TeamResponse
 
-    // 2. Cari klub berdasarkan nama
     @GET("searchteams.php")
     suspend fun searchTeams(
         @Query("t") teamName: String
@@ -21,7 +22,6 @@ interface SportsApiService {
 }
 
 object RetrofitClient {
-    // Update free API key dari '3' menjadi '123'
     private const val BASE_URL = "https://www.thesportsdb.com/api/v1/json/123/"
 
     private val okHttpClient = OkHttpClient.Builder()
@@ -40,5 +40,62 @@ object RetrofitClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(SportsApiService::class.java)
+    }
+}
+
+// ==================== 2. ESPN PUBLIC API (Klasemen Liga Lengkap) ====================
+
+data class EspnStandingsResponse(
+    val children: List<EspnStandingGroup>?
+)
+
+data class EspnStandingGroup(
+    val name: String?,
+    val standings: EspnStandingTable?
+)
+
+data class EspnStandingTable(
+    val entries: List<EspnStandingEntry>?
+)
+
+data class EspnStandingEntry(
+    val team: EspnStandingTeam?,
+    val stats: List<EspnStat>?
+)
+
+data class EspnStandingTeam(
+    val id: String?,
+    val displayName: String?,
+    val shortDisplayName: String?,
+    val abbreviation: String?,
+    val logos: List<EspnTeamLogo>?
+)
+
+data class EspnTeamLogo(
+    val href: String?
+)
+
+data class EspnStat(
+    val name: String?,
+    val displayValue: String?,
+    val value: Double?
+)
+
+interface EspnApiService {
+    @GET("sports/soccer/{leagueCode}/standings")
+    suspend fun getStandings(
+        @Path("leagueCode") leagueCode: String
+    ): EspnStandingsResponse
+}
+
+object EspnRetrofitClient {
+    private const val BASE_URL = "https://site.api.espn.com/apis/v2/"
+
+    val api: EspnApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(EspnApiService::class.java)
     }
 }
